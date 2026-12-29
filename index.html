@@ -1,1 +1,1650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mail Analysis Dashboard</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    }
+                }
+            }
+        };
+    </script>
+
+    <style>
+        body {
+            background-color: #ffffff;
+            color: #0f172a;
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        /* Atmospheric Mesh Gradient */
+        .verolinkr-mesh {
+            position: fixed;
+            inset: 0;
+            height: 420px;
+            pointer-events: none;
+            z-index: 0;
+            background:
+                radial-gradient(ellipse 48% 72% at 6% -6%, rgba(46, 26, 134, 0.88) 0%, rgba(46, 26, 134, 0.28) 42%, rgba(255, 255, 255, 0) 74%),
+                radial-gradient(ellipse 46% 72% at 94% -4%, rgba(0, 128, 114, 0.85) 0%, rgba(0, 128, 114, 0.26) 44%, rgba(255, 255, 255, 0) 75%),
+                linear-gradient(180deg, rgba(248, 250, 252, 0.25) 0%, rgba(255, 255, 255, 1) 100%);
+        }
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+        .page-view {
+            display: none;
+        }
+        .page-view.active {
+            display: block;
+            animation: fadeIn 0.14s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(2px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .dropdown-menu {
+            display: none;
+        }
+        .dropdown-menu.open {
+            display: block;
+            animation: dropIn 0.1s ease-out;
+        }
+        @keyframes dropIn {
+            from { opacity: 0; transform: translateY(-3px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col bg-white text-slate-900 relative overflow-x-hidden">
+
+    <!-- VeroLinkr Atmospheric Top Mesh Background -->
+    <div class="verolinkr-mesh" aria-hidden="true"></div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ========================================================= -->
+    <!-- FLOATING FROSTED GLASS PILL NAVIGATION (VeroLinkr Style)  -->
+    <!-- ========================================================= -->
+    <header class="sticky top-0 z-40 pt-4 pb-2 px-3 sm:px-6">
+        <div class="max-w-[1360px] mx-auto bg-white/75 backdrop-blur-xl border border-white/80 shadow-[0_8px_32px_rgba(15,23,42,0.08)] rounded-full px-3 sm:px-5 h-14 flex items-center justify-between gap-2 sm:gap-4">
+
+            <!-- LEFT: Minimal Home Icon -->
+            <button onclick="navigateTo('home')" class="flex items-center gap-2 text-left focus:outline-none shrink-0 pl-1" title="Overview">
+                <span class="w-8 h-8 rounded-full bg-slate-950 text-white flex items-center justify-center">
+                    <i data-lucide="mail" class="w-4 h-4"></i>
+                </span>
+            </button>
+
+            <!-- CENTER: Arranged Navigation Links (Complaints Last) -->
+            <nav class="flex items-center gap-1 sm:gap-1.5 h-full overflow-visible no-scrollbar">
+
+                <button data-nav="home" onclick="navigateTo('home')" class="nav-tab px-3 py-1.5 rounded-full text-[11px] font-semibold uppercase tracking-[0.06em] bg-slate-950/10 text-slate-950 whitespace-nowrap transition-colors">
+                    Overview
+                </button>
+
+                <!-- Team Reports + Dropdown -->
+                <div class="relative flex items-center">
+                    <button data-nav="team" onclick="toggleDropdown('team-dropdown', event)" class="nav-tab px-3 py-1.5 rounded-full text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-700 hover:text-slate-950 hover:bg-slate-900/5 whitespace-nowrap inline-flex items-center gap-1 transition-colors">
+                        <span>Team</span>
+                        <i data-lucide="chevron-down" class="w-3 h-3 opacity-60"></i>
+                    </button>
+                    <div id="team-dropdown" class="dropdown-menu absolute left-0 top-full mt-2.5 w-48 bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-xl py-1.5 z-[60]">
+                        <button onclick="openTeamPreset('all')" class="w-full text-left px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2">
+                            <i data-lucide="users" class="w-3.5 h-3.5 text-slate-400"></i>All Senders
+                        </button>
+                        <button onclick="openTeamPreset('top')" class="w-full text-left px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2">
+                            <i data-lucide="award" class="w-3.5 h-3.5 text-slate-400"></i>Top Performers
+                        </button>
+                        <div class="my-1 border-t border-slate-100"></div>
+                        <button onclick="openTeamPreset('Rasmi')" class="w-full text-left px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center justify-between">
+                            <span>Rasmi</span><span class="text-[10px] font-semibold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded tabular-nums">100</span>
+                        </button>
+                        <button onclick="openTeamPreset('Miku')" class="w-full text-left px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center justify-between">
+                            <span>Miku</span><span class="text-[10px] font-semibold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded tabular-nums">100</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- ISP Breakdown + Dropdown -->
+                <div class="relative flex items-center">
+                    <button data-nav="isp" onclick="toggleDropdown('isp-dropdown', event)" class="nav-tab px-3 py-1.5 rounded-full text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-700 hover:text-slate-950 hover:bg-slate-900/5 whitespace-nowrap inline-flex items-center gap-1 transition-colors">
+                        <span>ISP</span>
+                        <i data-lucide="chevron-down" class="w-3 h-3 opacity-60"></i>
+                    </button>
+                    <div id="isp-dropdown" class="dropdown-menu absolute left-0 top-full mt-2.5 w-44 bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-xl py-1.5 z-[60]">
+                        <button onclick="openISPPreset('All')" class="w-full text-left px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">All ISPs</button>
+                        <button onclick="openISPPreset('Yahoo')" class="w-full text-left px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center justify-between"><span>Yahoo</span><span class="w-1.5 h-1.5 rounded-full bg-purple-600"></span></button>
+                        <button onclick="openISPPreset('AOL')" class="w-full text-left px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center justify-between"><span>AOL</span><span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span></button>
+                        <button onclick="openISPPreset('Gmail')" class="w-full text-left px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center justify-between"><span>Gmail</span><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span></button>
+                        <button onclick="openISPPreset('Outlook')" class="w-full text-left px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center justify-between"><span>Outlook</span><span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span></button>
+                    </div>
+                </div>
+
+                <!-- Affiliate Offers + Dropdown -->
+                <div class="relative flex items-center">
+                    <button data-nav="offers" onclick="toggleDropdown('offers-dropdown', event)" class="nav-tab px-3 py-1.5 rounded-full text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-700 hover:text-slate-950 hover:bg-slate-900/5 whitespace-nowrap inline-flex items-center gap-1 transition-colors">
+                        <span>Offers</span>
+                        <i data-lucide="chevron-down" class="w-3 h-3 opacity-60"></i>
+                    </button>
+                    <div id="offers-dropdown" class="dropdown-menu absolute left-0 top-full mt-2.5 w-44 bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-xl py-1.5 z-[60]">
+                        <button onclick="openOffersPreset('all')" class="w-full text-left px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">All Offers</button>
+                        <button onclick="openOffersPreset('active')" class="w-full text-left px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">Active Links</button>
+                        <button onclick="openOffersPreset('high-epc')" class="w-full text-left px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">High EPC</button>
+                    </div>
+                </div>
+
+                <!-- Domains & IPs -->
+                <button data-nav="domains" onclick="navigateTo('domains')" class="nav-tab px-3 py-1.5 rounded-full text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-700 hover:text-slate-950 hover:bg-slate-900/5 whitespace-nowrap transition-colors">
+                    Domains
+                </button>
+
+                <!-- Suppression -->
+                <button data-nav="suppression" onclick="navigateTo('suppression')" class="nav-tab px-3 py-1.5 rounded-full text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-700 hover:text-slate-950 hover:bg-slate-900/5 whitespace-nowrap transition-colors">
+                    Suppression
+                </button>
+
+                <!-- Complaints + Live Badge (Last Item) -->
+                <div class="relative flex items-center">
+                    <button data-nav="complaints" onclick="toggleDropdown('complaints-dropdown', event)" class="nav-tab px-3 py-1.5 rounded-full text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-700 hover:text-slate-950 hover:bg-slate-900/5 whitespace-nowrap inline-flex items-center gap-1 transition-colors">
+                        <span>Complaints</span>
+                        <span id="nav-complaints-badge" class="inline-flex items-center justify-center min-w-[16px] h-[16px] px-1 rounded-full text-[9px] font-bold bg-rose-600 text-white tabular-nums">2</span>
+                        <i data-lucide="chevron-down" class="w-3 h-3 opacity-60"></i>
+                    </button>
+                    <div id="complaints-dropdown" class="dropdown-menu absolute right-0 top-full mt-2.5 w-44 bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-xl py-1.5 z-[60]">
+                        <button onclick="openComplaintsPreset('All')" class="w-full text-left px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">All ISPs</button>
+                        <button onclick="openComplaintsPreset('Yahoo')" class="w-full text-left px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">Yahoo</button>
+                        <button onclick="openComplaintsPreset('AOL')" class="w-full text-left px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">AOL</button>
+                        <button onclick="openComplaintsPreset('Gmail')" class="w-full text-left px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">Gmail</button>
+                        <button onclick="openComplaintsPreset('Outlook')" class="w-full text-left px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">Outlook</button>
+                    </div>
+                </div>
+            </nav>
+
+            <!-- RIGHT: Revenue Summary + Black Pill Live Sent CTA (VeroLinkr Style) -->
+            <div class="hidden md:flex items-center gap-3 shrink-0">
+                <button onclick="openGuideModal()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold text-slate-600 hover:text-slate-950 hover:bg-slate-900/5 border border-slate-200/80 transition-colors" title="Quick Guide for Newcomers">
+                    <i data-lucide="help-circle" class="w-3.5 h-3.5"></i>
+                    <span>Guide</span>
+                </button>
+                <div onclick="navigateTo('offers')" class="cursor-pointer text-right leading-tight">
+                    <div class="text-[9px] font-semibold uppercase tracking-wider text-slate-500">Today • Yest</div>
+                    <div class="text-xs font-bold text-slate-900 tabular-nums">$1,842.50 <span class="text-slate-400 font-medium">/ $1,613</span></div>
+                </div>
+                <div class="inline-flex items-center gap-2 bg-slate-950 text-white px-3.5 py-1.5 rounded-full text-xs font-semibold tabular-nums shadow-sm">
+                    <span class="relative flex h-2 w-2">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
+                    </span>
+                    <span class="text-[10px] font-medium text-emerald-300 uppercase tracking-wider">Live</span>
+                    <span id="header-live-sent">1,284</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Newcomer Quick Guide Modal (Beginner-Friendly Popup) -->
+    <div id="guide-modal" class="hidden fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-xs">
+        <div class="bg-white border border-slate-200 rounded-2xl shadow-2xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden">
+            <!-- Modal Header -->
+            <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-8 h-8 rounded-full bg-slate-950 text-white flex items-center justify-center">
+                        <i data-lucide="compass" class="w-4 h-4"></i>
+                    </span>
+                    <div>
+                        <h2 class="text-sm font-bold text-slate-900">Quick Guide — How to Use This Dashboard</h2>
+                        <p class="text-[11px] text-slate-500">A simple walkthrough for newcomers</p>
+                    </div>
+                </div>
+                <button onclick="closeGuideModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors" aria-label="Close guide">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="p-6 overflow-y-auto space-y-4 text-xs text-slate-600">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50">
+                        <div class="font-bold text-slate-900 flex items-center gap-1.5 mb-1">
+                            <span class="w-2 h-2 rounded-full bg-slate-900"></span>Overview
+                        </div>
+                        <p>Your daily snapshot. Check total emails sent today, inbox rate, conversions, open complaints, and live activity logs.</p>
+                    </div>
+                    <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50">
+                        <div class="font-bold text-slate-900 flex items-center gap-1.5 mb-1">
+                            <span class="w-2 h-2 rounded-full bg-teal-600"></span>Team
+                        </div>
+                        <p>See how many emails each sender (like Rasmi or Miku) sent today. <strong>Click any sender row</strong> to expand their clicks, buys, and revenue.</p>
+                    </div>
+                    <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50">
+                        <div class="font-bold text-slate-900 flex items-center gap-1.5 mb-1">
+                            <span class="w-2 h-2 rounded-full bg-purple-600"></span>ISP
+                        </div>
+                        <p>Compare performance across Yahoo, AOL, Gmail, and Outlook—including inbox rate, open rate, bounces, and complaints.</p>
+                    </div>
+                    <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50">
+                        <div class="font-bold text-slate-900 flex items-center gap-1.5 mb-1">
+                            <span class="w-2 h-2 rounded-full bg-emerald-600"></span>Offers
+                        </div>
+                        <p>Track affiliate offers, copy Affiliate IDs with one click, check daily cap limits left, and verify if tracking links are active.</p>
+                    </div>
+                    <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50">
+                        <div class="font-bold text-slate-900 flex items-center gap-1.5 mb-1">
+                            <span class="w-2 h-2 rounded-full bg-sky-600"></span>Domains
+                        </div>
+                        <p>Monitor sending domain and IP health—warmup status, blacklist checks (Spamhaus/Barracuda), and DNS records (SPF, DKIM, DMARC).</p>
+                    </div>
+                    <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50">
+                        <div class="font-bold text-slate-900 flex items-center gap-1.5 mb-1">
+                            <span class="w-2 h-2 rounded-full bg-amber-500"></span>Suppression
+                        </div>
+                        <p>Paste any email list to quickly check for blocked, bounced, or unsubscribed addresses before sending a campaign.</p>
+                    </div>
+                    <div class="p-3.5 rounded-xl border border-rose-200 bg-rose-50/40 sm:col-span-2">
+                        <div class="font-bold text-rose-900 flex items-center gap-1.5 mb-1">
+                            <span class="w-2 h-2 rounded-full bg-rose-600"></span>Complaints (Red Badge)
+                        </div>
+                        <p class="text-rose-800/90">Shows spam/abuse reports by ISP. Click <strong>Resolve</strong> (or <strong>Suppress All Under Review</strong>) to automatically move those emails to the Suppression list and clear the red badge.</p>
+                    </div>
+                </div>
+
+                <div class="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/60 flex items-start gap-2.5 text-emerald-900">
+                    <i data-lucide="lightbulb" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
+                    <p><strong>Tip:</strong> The top-right pill shows today vs. yesterday revenue and your live pulsing sent count. On <strong>Team</strong>, <strong>ISP</strong>, and <strong>Offers</strong>, use the centered <strong>Yesterday / Today</strong> switch below the nav bar to compare days.</p>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="px-6 py-3.5 border-t border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+                    <input type="checkbox" id="guide-dont-show" class="rounded border-slate-300 text-slate-900 focus:ring-slate-900/20">
+                    <span>Don't show automatically on next visit</span>
+                </label>
+                <button onclick="closeGuideModal()" class="bg-slate-950 hover:bg-slate-800 text-white text-xs font-semibold px-4 py-2 rounded-full transition-colors">
+                    Got it, let's start
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MAIN WORKSPACE                                            -->
+    <!-- ========================================================= -->
+    <main class="relative z-10 flex-1 max-w-[1360px] w-full mx-auto px-4 sm:px-6 pt-5 pb-12 space-y-5">
+
+        <!-- Individual Top Nav Guide Banner (Auto-hides after 10 seconds) -->
+        <div id="nav-guide-banner" class="hidden transition-all duration-200">
+            <div class="bg-slate-950 text-white rounded-xl px-4 py-2.5 shadow-lg border border-slate-800 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0">
+                        <i data-lucide="info" class="w-3.5 h-3.5"></i>
+                    </span>
+                    <p id="nav-guide-text" class="text-xs font-medium text-slate-100 leading-snug"></p>
+                </div>
+                <button onclick="hideNavGuideBanner()" class="text-slate-400 hover:text-white p-1 rounded-md transition-colors shrink-0" aria-label="Dismiss guide">
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Centered Timeframe Toggle (VISIBLE ONLY on Team, ISP, Offers) -->
+        <div id="centered-timeframe-bar" class="hidden flex justify-center">
+            <div class="inline-flex items-center bg-white/80 backdrop-blur-md p-1 rounded-full border border-slate-200/80 shadow-xs text-xs font-semibold">
+                <button onclick="setTimeframe('Yesterday')" data-tf="Yesterday" class="tf-btn px-4 py-1.5 rounded-full text-slate-600 hover:text-slate-950 transition-all">Yesterday</button>
+                <button onclick="setTimeframe('Today')" data-tf="Today" class="tf-btn px-4 py-1.5 rounded-full bg-slate-950 text-white shadow-xs transition-all">Today</button>
+            </div>
+        </div>
+
+        <!-- ===================================================== -->
+        <!-- PAGE 1: OVERVIEW (HOME)                               -->
+        <!-- ===================================================== -->
+        <section id="page-home" class="page-view active space-y-6">
+
+            <!-- Clean Centered Live Clock Bar -->
+            <div class="pt-3 pb-1 flex justify-center">
+                <div class="inline-flex items-center gap-2 bg-white/80 backdrop-blur-md border border-slate-200/80 rounded-full px-4 py-1.5 text-xs font-medium text-slate-700 shadow-xs tabular-nums">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    <span id="live-clock">--</span>
+                </div>
+            </div>
+
+            <!-- 4-Card Executive KPI Strip -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white border border-slate-200 rounded-lg p-4">
+                    <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+                        <span>Total Sent Today</span>
+                        <i data-lucide="send" class="w-3.5 h-3.5 text-slate-400"></i>
+                    </div>
+                    <div class="mt-2 flex items-baseline justify-between">
+                        <span id="home-kpi-sent" class="text-2xl font-bold text-slate-900 tabular-nums tracking-tight">1,284</span>
+                        <span class="text-[11px] font-medium text-emerald-600">Live</span>
+                    </div>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-lg p-4">
+                    <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+                        <span>Avg Inbox Rate</span>
+                        <i data-lucide="inbox" class="w-3.5 h-3.5 text-slate-400"></i>
+                    </div>
+                    <div class="mt-2 flex items-baseline justify-between">
+                        <span class="text-2xl font-bold text-slate-900 tabular-nums tracking-tight">97.2%</span>
+                        <span class="text-[11px] font-medium text-slate-500">4 ISPs</span>
+                    </div>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-lg p-4">
+                    <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+                        <span>Affiliate Conversions</span>
+                        <i data-lucide="shopping-bag" class="w-3.5 h-3.5 text-slate-400"></i>
+                    </div>
+                    <div class="mt-2 flex items-baseline justify-between">
+                        <span class="text-2xl font-bold text-slate-900 tabular-nums tracking-tight">49</span>
+                        <span class="text-[11px] font-medium text-slate-500 tabular-nums">$14.62 EPC</span>
+                    </div>
+                </div>
+                <div onclick="navigateTo('complaints')" class="cursor-pointer bg-white border border-slate-200 hover:border-rose-300 rounded-lg p-4 transition-colors">
+                    <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+                        <span>Open Complaints</span>
+                        <i data-lucide="alert-circle" class="w-3.5 h-3.5 text-rose-500"></i>
+                    </div>
+                    <div class="mt-2 flex items-baseline justify-between">
+                        <span id="home-kpi-complaints" class="text-2xl font-bold text-slate-900 tabular-nums tracking-tight">8</span>
+                        <span id="home-kpi-review-sub" class="text-[11px] font-semibold text-rose-600">2 under review</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Grid: Top Senders + ISP Health -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                <div class="lg:col-span-2 bg-white border border-slate-200 rounded-lg overflow-hidden">
+                    <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+                        <div>
+                            <h2 class="text-sm font-semibold text-slate-900">Top Senders Today</h2>
+                            <p class="text-[11px] text-slate-500">Click any sender to inspect full campaign attribution.</p>
+                        </div>
+                        <button onclick="navigateTo('team')" class="text-xs font-semibold text-teal-700 hover:text-teal-900 inline-flex items-center gap-1">
+                            View report <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                                    <th class="py-2.5 px-5">Sender</th>
+                                    <th class="py-2.5 px-4 text-right">Sent Today</th>
+                                    <th class="py-2.5 px-4 text-right">Inbox %</th>
+                                    <th class="py-2.5 px-4 text-right">Buys</th>
+                                    <th class="py-2.5 px-5 text-right">Revenue</th>
+                                </tr>
+                            </thead>
+                            <tbody id="home-senders-tbody" class="divide-y divide-slate-100 text-[13px]"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="bg-white border border-slate-200 rounded-lg overflow-hidden flex flex-col">
+                    <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+                        <div>
+                            <h2 class="text-sm font-semibold text-slate-900">ISP Health</h2>
+                            <p class="text-[11px] text-slate-500">Deliverability &amp; complaint snapshot</p>
+                        </div>
+                        <button onclick="navigateTo('isp')" class="text-xs font-semibold text-teal-700 hover:text-teal-900">Matrix</button>
+                    </div>
+                    <div id="home-isp-cards" class="p-4 space-y-2.5 flex-1"></div>
+                </div>
+            </div>
+
+            <!-- Live Dispatch Stream -->
+            <div class="bg-white border border-slate-200 rounded-lg overflow-hidden">
+                <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <h2 class="text-sm font-semibold text-slate-900">Recent Dispatch Activity</h2>
+                    </div>
+                    <span class="text-[11px] text-slate-500">Real-time log stream</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                                <th class="py-2.5 px-5">Timestamp</th>
+                                <th class="py-2.5 px-4">Sender</th>
+                                <th class="py-2.5 px-4">ISP</th>
+                                <th class="py-2.5 px-4">Offer ID</th>
+                                <th class="py-2.5 px-4">Status</th>
+                                <th class="py-2.5 px-5 text-right">Revenue</th>
+                            </tr>
+                        </thead>
+                        <tbody id="home-dispatch-tbody" class="divide-y divide-slate-100 text-[13px]"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================== -->
+        <!-- PAGE 2: TEAM REPORTS                                  -->
+        <!-- ===================================================== -->
+        <section id="page-team" class="page-view space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div>
+                    <h1 class="text-lg font-semibold tracking-tight text-slate-900">Team Reports</h1>
+                    <p class="text-xs text-slate-500 mt-0.5">Select any sender row to expand clicks, conversions, CVR %, bounces, and ISP split inline.</p>
+                </div>
+                <div class="relative w-full sm:w-64">
+                    <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="team-search" oninput="renderTeam()" placeholder="Filter sender name..." class="w-full bg-white border border-slate-200 rounded-md pl-8 pr-3 py-1.5 text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div class="bg-white border border-slate-200 rounded-lg px-4 py-3">
+                    <div class="text-[11px] font-medium text-slate-500">Total Team Sent</div>
+                    <div id="team-sum-sent" class="text-lg font-bold text-slate-900 mt-0.5 tabular-nums">595</div>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-lg px-4 py-3">
+                    <div class="text-[11px] font-medium text-slate-500">Avg Inbox Rate</div>
+                    <div id="team-sum-inbox" class="text-lg font-bold text-slate-900 mt-0.5 tabular-nums">97.3%</div>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-lg px-4 py-3">
+                    <div class="text-[11px] font-medium text-slate-500">Clicks / Buys</div>
+                    <div id="team-sum-clicks-buys" class="text-lg font-bold text-slate-900 mt-0.5 tabular-nums">126 <span class="text-xs font-medium text-slate-500">/ 49 buys</span></div>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-lg px-4 py-3">
+                    <div class="text-[11px] font-medium text-slate-500">Attributed Revenue</div>
+                    <div id="team-sum-rev" class="text-lg font-bold text-emerald-700 mt-0.5 tabular-nums">$1,842.50</div>
+                </div>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-lg overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                                <th class="py-2.5 px-5">Sender</th>
+                                <th class="py-2.5 px-4">Top ISPs</th>
+                                <th class="py-2.5 px-4 text-right">Sent / Daily Cap</th>
+                                <th class="py-2.5 px-4 text-right">Inbox %</th>
+                                <th class="py-2.5 px-4 text-right">Clicks</th>
+                                <th class="py-2.5 px-4 text-right">Buys</th>
+                                <th class="py-2.5 px-4 text-right">Revenue</th>
+                                <th class="py-2.5 px-5 text-right">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="team-tbody" class="divide-y divide-slate-100 text-[13px]"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================== -->
+        <!-- PAGE 3: ISP BREAKDOWN                                 -->
+        <!-- ===================================================== -->
+        <section id="page-isp" class="page-view space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div>
+                    <h1 class="text-lg font-semibold tracking-tight text-slate-900">ISP Breakdown</h1>
+                    <p class="text-xs text-slate-500 mt-0.5">Deliverability, open rates, bounces, and complaint ratios by mailbox provider.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button onclick="setISPFilter('All')" data-ispf="All" class="isp-filter-pill px-3 py-1 rounded-md text-xs font-semibold bg-slate-900 text-white transition-colors">All</button>
+                    <button onclick="setISPFilter('Yahoo')" data-ispf="Yahoo" class="isp-filter-pill px-3 py-1 rounded-md text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors">Yahoo</button>
+                    <button onclick="setISPFilter('AOL')" data-ispf="AOL" class="isp-filter-pill px-3 py-1 rounded-md text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors">AOL</button>
+                    <button onclick="setISPFilter('Gmail')" data-ispf="Gmail" class="isp-filter-pill px-3 py-1 rounded-md text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors">Gmail</button>
+                    <button onclick="setISPFilter('Outlook')" data-ispf="Outlook" class="isp-filter-pill px-3 py-1 rounded-md text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors">Outlook</button>
+                </div>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-lg overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                                <th class="py-2.5 px-5">ISP</th>
+                                <th class="py-2.5 px-4 text-right">Volume</th>
+                                <th class="py-2.5 px-4 w-48">Inbox Rate</th>
+                                <th class="py-2.5 px-4 text-right">Open Rate</th>
+                                <th class="py-2.5 px-4 text-right">Bounce Rate</th>
+                                <th class="py-2.5 px-4 text-right">Complaint Rate</th>
+                                <th class="py-2.5 px-4 text-right">Revenue</th>
+                                <th class="py-2.5 px-5 text-right">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="isp-tbody" class="divide-y divide-slate-100 text-[13px]"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================== -->
+        <!-- PAGE 4: AFFILIATE OFFERS                              -->
+        <!-- ===================================================== -->
+        <section id="page-offers" class="page-view space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div>
+                    <h1 class="text-lg font-semibold tracking-tight text-slate-900">Affiliate Offers</h1>
+                    <p class="text-xs text-slate-500 mt-0.5">Live daily cap tracking, tracking link health, network filtering, and EPC attribution.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <select id="offer-network-filter" onchange="renderOffers()" class="bg-white border border-slate-200 rounded-md px-3 py-1.5 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400">
+                        <option value="All Networks">All Networks</option>
+                        <option value="ClickBank">ClickBank</option>
+                        <option value="MaxBounty">MaxBounty</option>
+                        <option value="Direct">Direct</option>
+                    </select>
+                    <div class="relative w-full sm:w-56">
+                        <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="offer-search" oninput="renderOffers()" placeholder="Search offer or ID..." class="w-full bg-white border border-slate-200 rounded-md pl-8 pr-3 py-1.5 text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400">
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-lg overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                                <th class="py-2.5 px-5">Offer Name</th>
+                                <th class="py-2.5 px-4">Network</th>
+                                <th class="py-2.5 px-4">Affiliate ID</th>
+                                <th class="py-2.5 px-4 w-44">Daily Cap</th>
+                                <th class="py-2.5 px-4 text-center">Link Health</th>
+                                <th class="py-2.5 px-4 text-right">Clicks</th>
+                                <th class="py-2.5 px-4 text-right">Conv.</th>
+                                <th class="py-2.5 px-4 text-right">Revenue</th>
+                                <th class="py-2.5 px-4 text-right">EPC</th>
+                                <th class="py-2.5 px-5 text-right">CVR %</th>
+                            </tr>
+                        </thead>
+                        <tbody id="offers-tbody" class="divide-y divide-slate-100 text-[13px]"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================== -->
+        <!-- PAGE 5: COMPLAINTS                                    -->
+        <!-- ===================================================== -->
+        <section id="page-complaints" class="page-view space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div>
+                    <h1 class="text-lg font-semibold tracking-tight text-slate-900">ISP Complaints</h1>
+                    <p class="text-xs text-slate-500 mt-0.5">Feedback loop and abuse reports synced directly to the Suppression Manager.</p>
+                </div>
+                <button onclick="suppressAllUnderReview()" class="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3.5 py-2 rounded-md transition-colors shrink-0">
+                    <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+                    <span>Suppress All Under Review</span>
+                </button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-3">
+                <div class="bg-white border border-slate-200 rounded-lg px-4 py-3">
+                    <div class="text-[11px] font-medium text-slate-500">Total Complaints</div>
+                    <div id="comp-kpi-total" class="text-xl font-bold text-slate-900 mt-0.5 tabular-nums">8</div>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-lg px-4 py-3">
+                    <div class="text-[11px] font-medium text-slate-500">Under Review</div>
+                    <div id="comp-kpi-review" class="text-xl font-bold text-rose-600 mt-0.5 tabular-nums">2</div>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-lg px-4 py-3">
+                    <div class="text-[11px] font-medium text-slate-500">Resolved</div>
+                    <div id="comp-kpi-resolved" class="text-xl font-bold text-emerald-700 mt-0.5 tabular-nums">1</div>
+                </div>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-3">
+                    <!-- View Mode Toggle: ESP/ISP-wise vs Domain-wise -->
+                    <div class="inline-flex items-center bg-slate-100 p-0.5 rounded-md border border-slate-200 text-xs font-semibold">
+                        <button onclick="setComplaintsViewMode('isp')" id="comp-mode-isp" class="px-2.5 py-1 rounded bg-white text-slate-900 shadow-xs transition-all">ESP / ISP-wise</button>
+                        <button onclick="setComplaintsViewMode('domain')" id="comp-mode-domain" class="px-2.5 py-1 rounded text-slate-600 hover:text-slate-900 transition-all">Domain-wise</button>
+                    </div>
+                    <div id="comp-filter-pills" class="flex flex-wrap items-center gap-1.5">
+                        <button onclick="setComplaintsISP('All')" data-cisp="All" class="comp-pill px-3 py-1 rounded-md text-xs font-semibold bg-slate-900 text-white transition-colors">All ISPs</button>
+                        <button onclick="setComplaintsISP('Yahoo')" data-cisp="Yahoo" class="comp-pill px-3 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors">Yahoo</button>
+                        <button onclick="setComplaintsISP('AOL')" data-cisp="AOL" class="comp-pill px-3 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors">AOL</button>
+                        <button onclick="setComplaintsISP('Gmail')" data-cisp="Gmail" class="comp-pill px-3 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors">Gmail</button>
+                        <button onclick="setComplaintsISP('Outlook')" data-cisp="Outlook" class="comp-pill px-3 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors">Outlook</button>
+                    </div>
+                </div>
+                <span class="text-xs text-slate-500 tabular-nums">Showing <span id="comp-showing-count" class="font-semibold text-slate-900">8</span> records</span>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-lg overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                                <th class="py-2.5 px-5">Time</th>
+                                <th class="py-2.5 px-4">ISP</th>
+                                <th class="py-2.5 px-4">Sending Domain</th>
+                                <th class="py-2.5 px-4">Sender</th>
+                                <th class="py-2.5 px-4">Recipient</th>
+                                <th class="py-2.5 px-4">Offer ID</th>
+                                <th class="py-2.5 px-4">Reason</th>
+                                <th class="py-2.5 px-4">Status</th>
+                                <th class="py-2.5 px-5 text-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="complaints-tbody" class="divide-y divide-slate-100 text-[13px]"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================== -->
+        <!-- PAGE 6: DOMAINS & IPS                                 -->
+        <!-- ===================================================== -->
+        <section id="page-domains" class="page-view space-y-4">
+            <div>
+                <h1 class="text-lg font-semibold tracking-tight text-slate-900">Domains &amp; IP Health</h1>
+                <p class="text-xs text-slate-500 mt-0.5">Warmup schedules, blacklist monitoring, DNS records (SPF / DKIM / DMARC), and ISP throttling.</p>
+            </div>
+
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div class="bg-white border border-slate-200 rounded-lg px-4 py-3">
+                    <div class="text-[11px] font-medium text-slate-500">Healthy Assets</div>
+                    <div id="dom-kpi-healthy" class="text-xl font-bold text-emerald-700 mt-0.5 tabular-nums">3</div>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-lg px-4 py-3">
+                    <div class="text-[11px] font-medium text-slate-500">Warming Up</div>
+                    <div id="dom-kpi-warming" class="text-xl font-bold text-slate-900 mt-0.5 tabular-nums">2</div>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-lg px-4 py-3">
+                    <div class="text-[11px] font-medium text-slate-500">Blacklisted / Throttled</div>
+                    <div id="dom-kpi-alert" class="text-xl font-bold text-rose-600 mt-0.5 tabular-nums">1</div>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-lg px-4 py-3">
+                    <div class="text-[11px] font-medium text-slate-500">Avg SenderScore</div>
+                    <div id="dom-kpi-score" class="text-xl font-bold text-slate-900 mt-0.5 tabular-nums">92</div>
+                </div>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button onclick="setDomainFilter('All')" data-df="All" class="dom-pill px-3 py-1 rounded-md text-xs font-semibold bg-slate-900 text-white transition-colors">All</button>
+                    <button onclick="setDomainFilter('Active')" data-df="Active" class="dom-pill px-3 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors">Active</button>
+                    <button onclick="setDomainFilter('Warming')" data-df="Warming" class="dom-pill px-3 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors">Warming</button>
+                    <button onclick="setDomainFilter('Throttled')" data-df="Throttled" class="dom-pill px-3 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors">Throttled / Alert</button>
+                </div>
+                <span class="text-xs text-slate-500 tabular-nums">Showing <span id="dom-showing-count" class="font-semibold text-slate-900">6</span> assets</span>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-lg overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                                <th class="py-2.5 px-5">Domain / IP</th>
+                                <th class="py-2.5 px-4">Status</th>
+                                <th class="py-2.5 px-4">Blacklist Checks</th>
+                                <th class="py-2.5 px-4">DNS Auth</th>
+                                <th class="py-2.5 px-5">Operational Note</th>
+                            </tr>
+                        </thead>
+                        <tbody id="domains-tbody" class="divide-y divide-slate-100 text-[13px]"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================== -->
+        <!-- PAGE 7: SUPPRESSION MANAGER                           -->
+        <!-- ===================================================== -->
+        <section id="page-suppression" class="page-view space-y-4">
+            <div>
+                <h1 class="text-lg font-semibold tracking-tight text-slate-900">Suppression &amp; Unsubscribe Manager</h1>
+                <p class="text-xs text-slate-500 mt-0.5">Verify recipient lists before dispatch and manage hard bounces, complaints, and opt-outs.</p>
+            </div>
+
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div class="bg-white border border-slate-200 rounded-lg px-4 py-3">
+                    <div class="text-[11px] font-medium text-slate-500">Total Suppressed</div>
+                    <div id="sup-kpi-total" class="text-xl font-bold text-slate-900 mt-0.5 tabular-nums">0</div>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-lg px-4 py-3">
+                    <div class="text-[11px] font-medium text-slate-500">Complaints</div>
+                    <div id="sup-kpi-complaints" class="text-xl font-bold text-rose-600 mt-0.5 tabular-nums">0</div>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-lg px-4 py-3">
+                    <div class="text-[11px] font-medium text-slate-500">Hard Bounces</div>
+                    <div id="sup-kpi-bounces" class="text-xl font-bold text-amber-600 mt-0.5 tabular-nums">0</div>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-lg px-4 py-3">
+                    <div class="text-[11px] font-medium text-slate-500">Unsubscribes</div>
+                    <div id="sup-kpi-unsubs" class="text-xl font-bold text-slate-700 mt-0.5 tabular-nums">0</div>
+                </div>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-lg p-5 space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <div>
+                        <h2 class="text-sm font-semibold text-slate-900">List Verifier</h2>
+                        <p class="text-xs text-slate-500">Paste comma or line-separated addresses to screen against suppression records.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="verifyEmailList()" class="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3.5 py-1.5 rounded-md transition-colors">
+                            <i data-lucide="search-check" class="w-3.5 h-3.5"></i>
+                            <span>Verify List</span>
+                        </button>
+                        <button onclick="copyCleanList()" class="inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold px-3.5 py-1.5 rounded-md transition-colors">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            <span>Copy Clean</span>
+                        </button>
+                    </div>
+                </div>
+                <textarea id="sup-verify-input" rows="3" placeholder="e.g. j.miller24@aol.com, fresh.lead@yahoo.com, s.verma01@gmail.com" class="w-full bg-slate-50 border border-slate-200 rounded-md px-3.5 py-2 text-xs font-mono text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400"></textarea>
+                <div id="sup-verify-results" class="hidden grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                    <div class="bg-emerald-50 border border-emerald-200 rounded-md p-3">
+                        <div class="text-xs font-semibold text-emerald-800 mb-1">Clean Emails (<span id="sup-clean-count">0</span>)</div>
+                        <div id="sup-clean-list" class="text-xs font-mono text-emerald-900 break-all whitespace-pre-line"></div>
+                    </div>
+                    <div class="bg-rose-50 border border-rose-200 rounded-md p-3">
+                        <div class="text-xs font-semibold text-rose-800 mb-1">Blocked / Suppressed (<span id="sup-blocked-count">0</span>)</div>
+                        <div id="sup-blocked-list" class="text-xs font-mono text-rose-900 break-all whitespace-pre-line"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-lg overflow-hidden">
+                <div class="px-5 py-3.5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <h2 class="text-sm font-semibold text-slate-900">Suppression Records</h2>
+                    <div class="relative w-full sm:w-64">
+                        <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="sup-search" oninput="renderSuppression()" placeholder="Search email, reason, offer ID..." class="w-full bg-white border border-slate-200 rounded-md pl-8 pr-3 py-1.5 text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400">
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                                <th class="py-2.5 px-5">Email</th>
+                                <th class="py-2.5 px-4">Reason</th>
+                                <th class="py-2.5 px-4">ISP</th>
+                                <th class="py-2.5 px-4">Source / Offer ID</th>
+                                <th class="py-2.5 px-4">Date Added</th>
+                                <th class="py-2.5 px-5 text-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="suppression-tbody" class="divide-y divide-slate-100 text-[13px]"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="relative z-10 bg-white border-t border-slate-200 mt-auto">
+        <div class="max-w-[1360px] mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-500">
+            <span>&copy; 2026 Mail Analysis &amp; Operations Dashboard</span>
+            <span>Real-Time Mail &amp; Affiliate Telemetry</span>
+        </div>
+    </footer>
+
+    <!-- ========================================================= -->
+    <!-- JAVASCRIPT LOGIC                                          -->
+    <!-- ========================================================= -->
+    <script>
+        let liveSentCount = 1284;
+        let currentPage = 'home';
+        let currentTimeframe = 'Today';
+        let ispFilter = 'All';
+        let offersPreset = 'all';
+        let teamPreset = 'all';
+        let complaintsISPFilter = 'All';
+        let complaintsViewMode = 'isp';
+        let complaintsDomainFilter = 'All';
+        let domainFilter = 'All';
+        let lastCleanEmails = [];
+        let expandedTeamSender = null;
+        let navGuideTimer = null;
+
+        const ispBadges = {
+            Yahoo: 'bg-purple-50 text-purple-700 border-purple-200',
+            AOL: 'bg-blue-50 text-blue-700 border-blue-200',
+            Gmail: 'bg-rose-50 text-rose-700 border-rose-200',
+            Outlook: 'bg-sky-50 text-sky-700 border-sky-200'
+        };
+
+        const teamData = [
+            { name: 'Rasmi', sent: 100, cap: 150, inbox: 98.0, bounces: 1, clicks: 28, buys: 12, revenue: 462.50, status: 'Active', split: { Yahoo: 42, AOL: 33, Gmail: 15, Outlook: 10 }, note: 'Strong Yahoo and AOL inbox placement today.' },
+            { name: 'Miku', sent: 100, cap: 150, inbox: 97.6, bounces: 2, clicks: 25, buys: 10, revenue: 389.00, status: 'Active', split: { Yahoo: 30, AOL: 38, Gmail: 22, Outlook: 10 }, note: 'Consistent conversion performance on AFF-9042.' },
+            { name: 'Arjun', sent: 155, cap: 180, inbox: 96.8, bounces: 3, clicks: 31, buys: 11, revenue: 410.00, status: 'Active', split: { Yahoo: 58, AOL: 36, Gmail: 36, Outlook: 25 }, note: 'Highest send volume today with steady CTR.' },
+            { name: 'Priya', sent: 130, cap: 150, inbox: 98.3, bounces: 1, clicks: 24, buys: 9, revenue: 342.00, status: 'Active', split: { Yahoo: 48, AOL: 24, Gmail: 35, Outlook: 23 }, note: 'Top inbox rate among all team members.' },
+            { name: 'Rohan', sent: 110, cap: 150, inbox: 95.9, bounces: 4, clicks: 18, buys: 7, revenue: 239.00, status: 'Warming', split: { Yahoo: 35, AOL: 25, Gmail: 30, Outlook: 20 }, note: 'IP warmup schedule running smoothly.' }
+        ];
+
+        const ispData = [
+            { name: 'Yahoo', volume: 420, inbox: 96.6, open: 25.1, bounce: 2.1, complaint: 0.04, revenue: 685.50, status: 'Healthy', barClass: 'bg-purple-600' },
+            { name: 'AOL', volume: 310, inbox: 94.4, open: 22.3, bounce: 2.8, complaint: 0.07, revenue: 492.00, status: 'Watchlist', barClass: 'bg-blue-600' },
+            { name: 'Gmail', volume: 342, inbox: 98.6, open: 29.8, bounce: 1.1, complaint: 0.02, revenue: 410.00, status: 'Healthy', barClass: 'bg-rose-500' },
+            { name: 'Outlook', volume: 212, inbox: 96.2, open: 21.8, bounce: 2.3, complaint: 0.03, revenue: 255.00, status: 'Healthy', barClass: 'bg-sky-500' }
+        ];
+
+        const offersData = [
+            { name: 'ShieldVPN Annual Plan', network: 'MaxBounty', id: 'AFF-9042', linkHealth: 'Active', capUsed: 58, capTotal: 100, clicks: 42, conv: 15, revenue: 637.50 },
+            { name: 'ClearScore Credit Pro', network: 'ClickBank', id: 'AFF-8815', linkHealth: 'Active', capUsed: 44, capTotal: 80, clicks: 30, conv: 12, revenue: 456.00 },
+            { name: 'PrimeHealth Wellness', network: 'Direct', id: 'AFF-7721', linkHealth: 'Active', capUsed: 76, capTotal: 100, clicks: 24, conv: 10, revenue: 405.00 },
+            { name: 'AutoGuard Quote Direct', network: 'MaxBounty', id: 'AFF-6640', linkHealth: 'Paused', capUsed: 50, capTotal: 50, clicks: 18, conv: 8, revenue: 252.00 },
+            { name: 'HomeSolar Rebate Check', network: 'ClickBank', id: 'AFF-4412', linkHealth: 'Dead Link', capUsed: 12, capTotal: 60, clicks: 12, conv: 4, revenue: 92.00 }
+        ];
+
+        const domainsData = [
+            { domain: 'mail.verolinker-tx1.com', ip: '198.51.100.14', status: 'Throttled', statusType: 'Throttled', spamhaus: 'Listed', barracuda: 'Clean', senderScore: 76, spf: true, dkim: true, dmarc: true, note: 'Yahoo deferring on .14 since 2:30 PM' },
+            { domain: 'send.verolinker-core.net', ip: '198.51.100.22', status: 'Active', statusType: 'Active', spamhaus: 'Clean', barracuda: 'Clean', senderScore: 98, spf: true, dkim: true, dmarc: true, note: 'Primary route for Gmail & Outlook' },
+            { domain: 'news.affx-relay01.com', ip: '198.51.100.31', status: 'Active', statusType: 'Active', spamhaus: 'Clean', barracuda: 'Clean', senderScore: 96, spf: true, dkim: true, dmarc: true, note: 'Strong AOL & Yahoo inbox placement' },
+            { domain: 'offers.affx-media02.org', ip: '198.51.100.45', status: 'Warming (Day 4/14)', statusType: 'Warming', spamhaus: 'Clean', barracuda: 'Clean', senderScore: 91, spf: true, dkim: true, dmarc: false, note: 'Ramping volume +20%/day; add DMARC' },
+            { domain: 'alerts.verolinker-eu.io', ip: '198.51.100.58', status: 'Warming (Day 9/14)', statusType: 'Warming', spamhaus: 'Clean', barracuda: 'Clean', senderScore: 94, spf: true, dkim: true, dmarc: true, note: 'Clean headers, ready for Yahoo pool' },
+            { domain: 'promo.affx-direct.co', ip: '198.51.100.64', status: 'Active', statusType: 'Active', spamhaus: 'Clean', barracuda: 'Clean', senderScore: 97, spf: true, dkim: true, dmarc: true, note: 'No throttling reported' }
+        ];
+
+        const suppressionData = [
+            { id: 101, email: 'k.patel88@yahoo.com', reason: 'Complaint', isp: 'Yahoo', source: 'AFF-9042', date: 'Dec 30, 2026' },
+            { id: 102, email: 's.verma01@gmail.com', reason: 'Complaint', isp: 'Gmail', source: 'AFF-7721', date: 'Dec 30, 2026' },
+            { id: 103, email: 'bounce.old99@aol.com', reason: 'Hard Bounce', isp: 'AOL', source: 'SMTP-550', date: 'Dec 29, 2026' },
+            { id: 104, email: 'd.singh92@yahoo.com', reason: 'Complaint', isp: 'Yahoo', source: 'AFF-9042', date: 'Dec 29, 2026' },
+            { id: 105, email: 'optout.user@outlook.com', reason: 'Unsubscribe', isp: 'Outlook', source: 'Footer Link', date: 'Dec 28, 2026' },
+            { id: 106, email: 'invalid.box@gmail.com', reason: 'Hard Bounce', isp: 'Gmail', source: 'SMTP-550', date: 'Dec 28, 2026' }
+        ];
+
+        const dispatchLog = [
+            { time: '12:31:48 AM', sender: 'Rasmi', isp: 'Yahoo', offerId: 'AFF-9042', status: 'Converted', revenue: 42.50 },
+            { time: '12:30:19 AM', sender: 'Miku', isp: 'AOL', offerId: 'AFF-8815', status: 'Converted', revenue: 38.00 },
+            { time: '12:28:55 AM', sender: 'Priya', isp: 'Gmail', offerId: 'AFF-7721', status: 'Delivered', revenue: 0 },
+            { time: '12:26:41 AM', sender: 'Arjun', isp: 'Yahoo', offerId: 'AFF-6640', status: 'Converted', revenue: 31.50 },
+            { time: '12:24:12 AM', sender: 'Rohan', isp: 'Outlook', offerId: 'AFF-4412', status: 'Delivered', revenue: 0 }
+        ];
+
+        const complaintsData = [
+            { id: 1, time: '12:29:14 AM', isp: 'Yahoo', domain: 'mail.verolinker-tx1.com', sender: 'Rasmi', email: 'k.patel88@yahoo.com', offerId: 'AFF-9042', reason: 'FBL Report', status: 'Suppressed' },
+            { id: 2, time: '12:22:07 AM', isp: 'AOL', domain: 'news.affx-relay01.com', sender: 'Miku', email: 'j.miller24@aol.com', offerId: 'AFF-8815', reason: 'Spam Button', status: 'Under Review' },
+            { id: 3, time: '12:15:39 AM', isp: 'Gmail', domain: 'send.verolinker-core.net', sender: 'Arjun', email: 's.verma01@gmail.com', offerId: 'AFF-7721', reason: 'Spam Button', status: 'Suppressed' },
+            { id: 4, time: '12:08:52 AM', isp: 'Outlook', domain: 'promo.affx-direct.co', sender: 'Rohan', email: 'm.brown@outlook.com', offerId: 'AFF-6640', reason: 'Abuse Report', status: 'Resolved' },
+            { id: 5, time: '11:58:21 PM', isp: 'Yahoo', domain: 'mail.verolinker-tx1.com', sender: 'Priya', email: 'd.singh92@yahoo.com', offerId: 'AFF-9042', reason: 'FBL Report', status: 'Suppressed' },
+            { id: 6, time: '11:44:16 PM', isp: 'AOL', domain: 'news.affx-relay01.com', sender: 'Miku', email: 'r.clark77@aol.com', offerId: 'AFF-4412', reason: 'Abuse Report', status: 'Under Review' },
+            { id: 7, time: '11:32:05 PM', isp: 'Gmail', domain: 'send.verolinker-core.net', sender: 'Rasmi', email: 'a.sharma55@gmail.com', offerId: 'AFF-8815', reason: 'Spam Button', status: 'Suppressed' },
+            { id: 8, time: '11:21:40 PM', isp: 'Outlook', domain: 'alerts.verolinker-eu.io', sender: 'Arjun', email: 'l.davis@outlook.com', offerId: 'AFF-7721', reason: 'FBL Report', status: 'Suppressed' }
+        ];
+
+        function updateClock() {
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+            const timeStr = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            const el = document.getElementById('live-clock');
+            if (el) el.textContent = `${dateStr} • ${timeStr}`;
+        }
+
+        function startLiveCounter() {
+            setInterval(() => {
+                liveSentCount += Math.floor(Math.random() * 2) + 1;
+                const formatted = liveSentCount.toLocaleString();
+                const navEl = document.getElementById('header-live-sent');
+                const kpiEl = document.getElementById('home-kpi-sent');
+                if (navEl) navEl.textContent = formatted;
+                if (kpiEl) kpiEl.textContent = formatted;
+            }, 3500);
+        }
+
+        function closeAllDropdowns() {
+            document.querySelectorAll('.dropdown-menu').forEach(menu => menu.classList.remove('open'));
+        }
+
+        function toggleDropdown(id, event) {
+            event.stopPropagation();
+            const menu = document.getElementById(id);
+            if (!menu) return;
+            const wasOpen = menu.classList.contains('open');
+            closeAllDropdowns();
+            if (!wasOpen) menu.classList.add('open');
+        }
+
+        document.addEventListener('click', closeAllDropdowns);
+
+        function navigateTo(page) {
+            closeAllDropdowns();
+            currentPage = page;
+
+            document.querySelectorAll('.page-view').forEach(p => p.classList.remove('active'));
+            const target = document.getElementById(`page-${page}`);
+            if (target) target.classList.add('active');
+
+            document.querySelectorAll('.nav-tab').forEach(btn => {
+                const isActive = btn.dataset.nav === page;
+                btn.className = isActive
+                    ? 'nav-tab px-3 py-1.5 rounded-full text-[11px] font-semibold uppercase tracking-[0.06em] bg-slate-950/10 text-slate-950 whitespace-nowrap inline-flex items-center gap-1 transition-colors'
+                    : 'nav-tab px-3 py-1.5 rounded-full text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-700 hover:text-slate-950 hover:bg-slate-900/5 whitespace-nowrap inline-flex items-center gap-1 transition-colors';
+            });
+
+            const tfBar = document.getElementById('centered-timeframe-bar');
+            if (tfBar) {
+                const show = (page === 'team' || page === 'isp' || page === 'offers');
+                tfBar.classList.toggle('hidden', !show);
+            }
+
+            showNavGuideBanner(page);
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function showNavGuideBanner(page) {
+            const banner = document.getElementById('nav-guide-banner');
+            const textEl = document.getElementById('nav-guide-text');
+            if (!banner || !textEl) return;
+
+            const pageHints = {
+                home: 'Overview: Daily snapshot of total emails sent today, average inbox rate, affiliate conversions, and open complaints.',
+                team: 'Team: Click any sender row (like Rasmi or Miku) to expand their clicks, buys, CVR %, revenue, bounces, and ISP split.',
+                isp: 'ISP Breakdown: Compare Yahoo, AOL, Gmail, and Outlook deliverability, open rates, bounces, and complaint ratios.',
+                offers: 'Offers: Copy Affiliate IDs with one click, track daily caps remaining, filter by network, and check tracking link health.',
+                domains: 'Domains & IPs: Monitor warmup progress, blacklist checks (Spamhaus/Barracuda), and SPF / DKIM / DMARC readiness.',
+                suppression: 'Suppression: Paste email lists to verify and filter out hard bounces, complaints, and unsubscribes before sending.',
+                complaints: 'Complaints: Review spam/abuse reports by ISP. Click Resolve to suppress them automatically and clear the red badge.'
+            };
+
+            const message = pageHints[page];
+            if (!message) return;
+
+            textEl.textContent = message;
+            banner.classList.remove('hidden');
+            lucide.createIcons();
+
+            if (navGuideTimer) clearTimeout(navGuideTimer);
+            navGuideTimer = setTimeout(() => {
+                hideNavGuideBanner();
+            }, 10000);
+        }
+
+        function hideNavGuideBanner() {
+            const banner = document.getElementById('nav-guide-banner');
+            if (banner) banner.classList.add('hidden');
+            if (navGuideTimer) {
+                clearTimeout(navGuideTimer);
+                navGuideTimer = null;
+            }
+        }
+
+        function openTeamPreset(preset) {
+            teamPreset = preset;
+            const searchEl = document.getElementById('team-search');
+            if (searchEl) searchEl.value = (preset === 'Rasmi' || preset === 'Miku') ? preset : '';
+            if (preset === 'Rasmi' || preset === 'Miku') expandedTeamSender = preset;
+            navigateTo('team');
+            renderTeam();
+        }
+
+        function openISPPreset(isp) {
+            ispFilter = isp;
+            navigateTo('isp');
+            renderISP();
+        }
+
+        function openOffersPreset(preset) {
+            offersPreset = preset;
+            navigateTo('offers');
+            renderOffers();
+        }
+
+        function openComplaintsPreset(isp) {
+            complaintsISPFilter = isp;
+            navigateTo('complaints');
+            renderComplaints();
+        }
+
+        function setTimeframe(tf) {
+            currentTimeframe = tf;
+            document.querySelectorAll('.tf-btn').forEach(btn => {
+                const active = btn.dataset.tf === tf;
+                btn.className = active
+                    ? 'tf-btn px-4 py-1.5 rounded-full bg-slate-950 text-white shadow-xs transition-all'
+                    : 'tf-btn px-4 py-1.5 rounded-full text-slate-600 hover:text-slate-950 transition-all';
+            });
+            renderTeam();
+            renderISP();
+            renderOffers();
+            showToast(`Viewing ${tf} data`);
+        }
+
+        function getMultiplier() {
+            return currentTimeframe === 'Yesterday' ? 0.87 : 1;
+        }
+
+        function renderHome() {
+            document.getElementById('home-senders-tbody').innerHTML = teamData.map(s => `
+                <tr onclick="openTeamPreset('${s.name}')" class="cursor-pointer hover:bg-slate-50 transition-colors">
+                    <td class="py-2.5 px-5 font-semibold text-slate-900">${s.name}</td>
+                    <td class="py-2.5 px-4 text-right font-semibold text-slate-900 tabular-nums">${s.sent}</td>
+                    <td class="py-2.5 px-4 text-right text-slate-700 tabular-nums">${s.inbox.toFixed(1)}%</td>
+                    <td class="py-2.5 px-4 text-right text-slate-700 tabular-nums">${s.buys}</td>
+                    <td class="py-2.5 px-5 text-right font-semibold text-emerald-700 tabular-nums">$${s.revenue.toFixed(2)}</td>
+                </tr>
+            `).join('');
+
+            document.getElementById('home-isp-cards').innerHTML = ispData.map(i => `
+                <div onclick="openISPPreset('${i.name}')" class="cursor-pointer p-3 rounded-md border border-slate-200 hover:border-slate-300 bg-slate-50/70 transition-colors">
+                    <div class="flex items-center justify-between">
+                        <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold border ${ispBadges[i.name]}">${i.name}</span>
+                        <span class="text-xs font-semibold text-slate-900 tabular-nums">${i.volume} sent</span>
+                    </div>
+                    <div class="mt-2 flex items-center justify-between text-[11px] tabular-nums">
+                        <span class="text-slate-500">Inbox: <strong class="text-slate-900">${i.inbox.toFixed(1)}%</strong></span>
+                        <span class="text-slate-500">Complaints: <strong class="${i.complaint >= 0.06 ? 'text-amber-600' : 'text-emerald-700'}">${i.complaint.toFixed(2)}%</strong></span>
+                    </div>
+                </div>
+            `).join('');
+
+            document.getElementById('home-dispatch-tbody').innerHTML = dispatchLog.map(row => {
+                const statusBadge = row.status === 'Converted'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-slate-100 text-slate-700 border-slate-200';
+                return `
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="py-2.5 px-5 text-xs text-slate-500 font-mono tabular-nums">${row.time}</td>
+                        <td class="py-2.5 px-4 font-semibold text-slate-900">${row.sender}</td>
+                        <td class="py-2.5 px-4"><span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold border ${ispBadges[row.isp]}">${row.isp}</span></td>
+                        <td class="py-2.5 px-4"><span class="font-mono text-xs bg-slate-100 border border-slate-200 px-2 py-0.5 rounded text-slate-700">${row.offerId}</span></td>
+                        <td class="py-2.5 px-4"><span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium border ${statusBadge}">${row.status}</span></td>
+                        <td class="py-2.5 px-5 text-right font-semibold tabular-nums ${row.revenue > 0 ? 'text-emerald-700' : 'text-slate-400'}">${row.revenue > 0 ? '$' + row.revenue.toFixed(2) : '—'}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function toggleTeamRow(name) {
+            expandedTeamSender = (expandedTeamSender === name) ? null : name;
+            renderTeam();
+        }
+
+        function renderTeam() {
+            const mult = getMultiplier();
+            const q = (document.getElementById('team-search')?.value || '').toLowerCase();
+
+            let list = teamData.map(s => {
+                const sent = Math.round(s.sent * mult);
+                const clicks = Math.round(s.clicks * mult);
+                const buys = Math.round(s.buys * mult);
+                const revenue = +(s.revenue * mult).toFixed(2);
+                const bounces = Math.max(0, Math.round(s.bounces * mult));
+                const inbox = currentTimeframe === 'Yesterday' ? +(s.inbox - 0.3).toFixed(1) : s.inbox;
+                const status = currentTimeframe === 'Yesterday' ? 'Completed' : s.status;
+                return { ...s, sent, clicks, buys, revenue, bounces, inbox, status };
+            });
+
+            if (teamPreset === 'top') list = list.filter(s => s.revenue >= 350);
+            if (q) list = list.filter(s => s.name.toLowerCase().includes(q));
+
+            const totalSent = list.reduce((a, b) => a + b.sent, 0);
+            const totalClicks = list.reduce((a, b) => a + b.clicks, 0);
+            const totalBuys = list.reduce((a, b) => a + b.buys, 0);
+            const totalRev = list.reduce((a, b) => a + b.revenue, 0);
+            const avgInbox = list.length ? (list.reduce((a, b) => a + b.inbox, 0) / list.length).toFixed(1) : '0.0';
+
+            document.getElementById('team-sum-sent').textContent = totalSent.toLocaleString();
+            document.getElementById('team-sum-inbox').textContent = `${avgInbox}%`;
+            document.getElementById('team-sum-clicks-buys').innerHTML = `${totalClicks} <span class="text-xs font-medium text-slate-500">/ ${totalBuys} buys</span>`;
+            document.getElementById('team-sum-rev').textContent = `$${totalRev.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+            document.getElementById('team-tbody').innerHTML = list.map(s => {
+                const isOpen = expandedTeamSender === s.name;
+                const capPct = Math.min(100, Math.round((s.sent / s.cap) * 100));
+                const cvr = s.clicks > 0 ? ((s.buys / s.clicks) * 100).toFixed(1) : '0.0';
+                const statusBadge = (s.status === 'Active' || s.status === 'Completed')
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-slate-100 text-slate-700 border-slate-200';
+
+                const mainRow = `
+                    <tr onclick="toggleTeamRow('${s.name}')" class="cursor-pointer transition-colors ${isOpen ? 'bg-slate-50' : 'hover:bg-slate-50/70'}">
+                        <td class="py-2.5 px-5 font-semibold text-slate-900">
+                            <span class="inline-flex items-center gap-1.5">
+                                <i data-lucide="${isOpen ? 'chevron-down' : 'chevron-right'}" class="w-3.5 h-3.5 text-slate-400"></i>
+                                ${s.name}
+                            </span>
+                        </td>
+                        <td class="py-2.5 px-4">
+                            <div class="flex items-center gap-1">
+                                <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200">Yahoo</span>
+                                <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">AOL</span>
+                            </div>
+                        </td>
+                        <td class="py-2.5 px-4 text-right">
+                            <div class="text-xs font-semibold text-slate-900 tabular-nums">${s.sent} <span class="font-normal text-slate-400">/ ${s.cap}</span></div>
+                            <div class="w-24 h-1 bg-slate-200 rounded-full overflow-hidden ml-auto mt-1">
+                                <div class="h-full bg-slate-800 rounded-full" style="width: ${capPct}%"></div>
+                            </div>
+                        </td>
+                        <td class="py-2.5 px-4 text-right text-slate-700 tabular-nums">${s.inbox.toFixed(1)}%</td>
+                        <td class="py-2.5 px-4 text-right text-slate-700 tabular-nums">${s.clicks}</td>
+                        <td class="py-2.5 px-4 text-right font-semibold text-slate-900 tabular-nums">${s.buys}</td>
+                        <td class="py-2.5 px-4 text-right font-semibold text-emerald-700 tabular-nums">$${s.revenue.toFixed(2)}</td>
+                        <td class="py-2.5 px-5 text-right"><span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium border ${statusBadge}">${s.status}</span></td>
+                    </tr>
+                `;
+
+                const detailRow = isOpen ? `
+                    <tr class="bg-slate-50/80 border-b border-slate-200">
+                        <td colspan="8" class="px-5 py-3.5">
+                            <div class="grid grid-cols-2 sm:grid-cols-6 gap-2.5 tabular-nums">
+                                <div class="bg-white border border-slate-200 rounded-md px-3 py-2">
+                                    <div class="text-[10px] font-semibold uppercase text-slate-400">Clicks</div>
+                                    <div class="text-sm font-bold text-slate-900 mt-0.5">${s.clicks}</div>
+                                </div>
+                                <div class="bg-white border border-slate-200 rounded-md px-3 py-2">
+                                    <div class="text-[10px] font-semibold uppercase text-slate-400">Buys / Conv.</div>
+                                    <div class="text-sm font-bold text-slate-900 mt-0.5">${s.buys}</div>
+                                </div>
+                                <div class="bg-white border border-slate-200 rounded-md px-3 py-2">
+                                    <div class="text-[10px] font-semibold uppercase text-slate-400">CVR %</div>
+                                    <div class="text-sm font-bold text-slate-900 mt-0.5">${cvr}%</div>
+                                </div>
+                                <div class="bg-white border border-slate-200 rounded-md px-3 py-2">
+                                    <div class="text-[10px] font-semibold uppercase text-slate-400">Revenue</div>
+                                    <div class="text-sm font-bold text-emerald-700 mt-0.5">$${s.revenue.toFixed(2)}</div>
+                                </div>
+                                <div class="bg-white border border-slate-200 rounded-md px-3 py-2">
+                                    <div class="text-[10px] font-semibold uppercase text-slate-400">Bounces</div>
+                                    <div class="text-sm font-bold text-rose-600 mt-0.5">${s.bounces}</div>
+                                </div>
+                                <div class="bg-white border border-slate-200 rounded-md px-3 py-2">
+                                    <div class="text-[10px] font-semibold uppercase text-slate-400">Daily Cap</div>
+                                    <div class="text-sm font-bold text-slate-800 mt-0.5">${s.sent} / ${s.cap}</div>
+                                </div>
+                            </div>
+                            <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <div class="flex flex-wrap items-center gap-1.5 tabular-nums">
+                                    <span class="text-slate-500 font-medium">ISP Split:</span>
+                                    <span class="px-2 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 font-semibold">Yahoo: ${s.split.Yahoo}</span>
+                                    <span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-semibold">AOL: ${s.split.AOL}</span>
+                                    <span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 font-semibold">Gmail: ${s.split.Gmail}</span>
+                                    <span class="px-2 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200 font-semibold">Outlook: ${s.split.Outlook}</span>
+                                </div>
+                                <span class="text-slate-600"><strong class="text-slate-800">Note:</strong> ${s.note}</span>
+                            </div>
+                        </td>
+                    </tr>
+                ` : '';
+
+                return mainRow + detailRow;
+            }).join('') || `<tr><td colspan="8" class="py-8 text-center text-slate-500 text-xs">No matching senders found.</td></tr>`;
+
+            lucide.createIcons();
+        }
+
+        function setISPFilter(isp) {
+            ispFilter = isp;
+            renderISP();
+        }
+
+        function renderISP() {
+            const mult = getMultiplier();
+            document.querySelectorAll('.isp-filter-pill').forEach(btn => {
+                const active = btn.dataset.ispf === ispFilter;
+                btn.className = active
+                    ? 'isp-filter-pill px-3 py-1 rounded-md text-xs font-semibold bg-slate-900 text-white transition-colors'
+                    : 'isp-filter-pill px-3 py-1 rounded-md text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors';
+            });
+
+            const list = ispData.filter(i => ispFilter === 'All' || i.name === ispFilter);
+            document.getElementById('isp-tbody').innerHTML = list.map(i => {
+                const volume = Math.round(i.volume * mult);
+                const revenue = +(i.revenue * mult).toFixed(2);
+                const inbox = currentTimeframe === 'Yesterday' ? +(i.inbox - 0.3).toFixed(1) : i.inbox;
+                const statusBadge = i.status === 'Healthy'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-amber-50 text-amber-700 border-amber-200';
+                return `
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="py-3 px-5"><span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold border ${ispBadges[i.name]}">${i.name}</span></td>
+                        <td class="py-3 px-4 text-right font-semibold text-slate-900 tabular-nums">${volume}</td>
+                        <td class="py-3 px-4">
+                            <div class="flex items-center gap-2">
+                                <div class="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                    <div class="h-full ${i.barClass} rounded-full" style="width: ${inbox}%"></div>
+                                </div>
+                                <span class="text-xs font-semibold text-slate-900 tabular-nums w-11 text-right">${inbox.toFixed(1)}%</span>
+                            </div>
+                        </td>
+                        <td class="py-3 px-4 text-right text-slate-700 tabular-nums">${i.open.toFixed(1)}%</td>
+                        <td class="py-3 px-4 text-right text-slate-600 tabular-nums">${i.bounce.toFixed(1)}%</td>
+                        <td class="py-3 px-4 text-right tabular-nums ${i.complaint >= 0.06 ? 'text-amber-600 font-semibold' : 'text-slate-600'}">${i.complaint.toFixed(2)}%</td>
+                        <td class="py-3 px-4 text-right font-semibold text-emerald-700 tabular-nums">$${revenue.toFixed(2)}</td>
+                        <td class="py-3 px-5 text-right"><span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium border ${statusBadge}">${i.status}</span></td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderOffers() {
+            const mult = getMultiplier();
+            const q = (document.getElementById('offer-search')?.value || '').toLowerCase();
+            const networkFilter = document.getElementById('offer-network-filter')?.value || 'All Networks';
+
+            let list = offersData.map(o => {
+                const clicks = Math.round(o.clicks * mult);
+                const conv = Math.round(o.conv * mult);
+                const revenue = +(o.revenue * mult).toFixed(2);
+                const epc = clicks > 0 ? revenue / clicks : 0;
+                const cvr = clicks > 0 ? (conv / clicks) * 100 : 0;
+                const capUsed = Math.min(o.capTotal, Math.round(o.capUsed * mult));
+                const capLeft = Math.max(0, o.capTotal - capUsed);
+                const capPct = Math.round((capUsed / o.capTotal) * 100);
+                return { ...o, clicks, conv, revenue, epc, cvr, capUsed, capLeft, capPct };
+            });
+
+            if (networkFilter !== 'All Networks') list = list.filter(o => o.network === networkFilter);
+            if (offersPreset === 'active') list = list.filter(o => o.linkHealth === 'Active');
+            if (offersPreset === 'high-epc') list = list.filter(o => o.epc >= 15);
+            if (q) list = list.filter(o => o.name.toLowerCase().includes(q) || o.id.toLowerCase().includes(q) || o.network.toLowerCase().includes(q));
+
+            document.getElementById('offers-tbody').innerHTML = list.map(o => {
+                const healthBadge = o.linkHealth === 'Active'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : o.linkHealth === 'Paused'
+                        ? 'bg-amber-50 text-amber-700 border-amber-200'
+                        : 'bg-rose-50 text-rose-700 border-rose-200';
+                const capBarColor = o.capPct >= 90 ? 'bg-rose-500' : o.capPct >= 70 ? 'bg-amber-500' : 'bg-slate-800';
+                return `
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="py-2.5 px-5 font-semibold text-slate-900">${o.name}</td>
+                        <td class="py-2.5 px-4"><span class="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-700">${o.network}</span></td>
+                        <td class="py-2.5 px-4">
+                            <button onclick="copyText('${o.id}', 'Affiliate ID')" class="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-slate-800 bg-slate-100 hover:bg-slate-200 border border-slate-200 px-2 py-0.5 rounded transition-colors">
+                                <span>${o.id}</span>
+                                <i data-lucide="copy" class="w-3 h-3 text-slate-500"></i>
+                            </button>
+                        </td>
+                        <td class="py-2.5 px-4">
+                            <div class="text-[11px] font-medium text-slate-700 tabular-nums">${o.capLeft} / ${o.capTotal} left</div>
+                            <div class="w-full h-1 bg-slate-200 rounded-full overflow-hidden mt-1">
+                                <div class="h-full ${capBarColor} rounded-full" style="width: ${o.capPct}%"></div>
+                            </div>
+                        </td>
+                        <td class="py-2.5 px-4 text-center"><span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium border ${healthBadge}">${o.linkHealth}</span></td>
+                        <td class="py-2.5 px-4 text-right text-slate-700 tabular-nums">${o.clicks}</td>
+                        <td class="py-2.5 px-4 text-right font-semibold text-slate-900 tabular-nums">${o.conv}</td>
+                        <td class="py-2.5 px-4 text-right font-semibold text-emerald-700 tabular-nums">$${o.revenue.toFixed(2)}</td>
+                        <td class="py-2.5 px-4 text-right text-slate-700 tabular-nums">$${o.epc.toFixed(2)}</td>
+                        <td class="py-2.5 px-5 text-right font-medium text-slate-700 tabular-nums">${o.cvr.toFixed(1)}%</td>
+                    </tr>
+                `;
+            }).join('') || `<tr><td colspan="10" class="py-8 text-center text-slate-500 text-xs">No matching offers found.</td></tr>`;
+
+            lucide.createIcons();
+        }
+
+        function syncComplaintToSuppression(item) {
+            const exists = suppressionData.some(s => s.email.toLowerCase() === item.email.toLowerCase());
+            if (!exists) {
+                suppressionData.unshift({
+                    id: Date.now() + Math.floor(Math.random() * 1000),
+                    email: item.email,
+                    reason: 'Complaint',
+                    isp: item.isp,
+                    source: item.offerId,
+                    date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+                });
+            }
+        }
+
+        function setComplaintsViewMode(mode) {
+            complaintsViewMode = mode;
+            const ispBtn = document.getElementById('comp-mode-isp');
+            const domBtn = document.getElementById('comp-mode-domain');
+            if (ispBtn && domBtn) {
+                ispBtn.className = mode === 'isp'
+                    ? 'px-2.5 py-1 rounded bg-white text-slate-900 shadow-xs transition-all'
+                    : 'px-2.5 py-1 rounded text-slate-600 hover:text-slate-900 transition-all';
+                domBtn.className = mode === 'domain'
+                    ? 'px-2.5 py-1 rounded bg-white text-slate-900 shadow-xs transition-all'
+                    : 'px-2.5 py-1 rounded text-slate-600 hover:text-slate-900 transition-all';
+            }
+            renderComplaints();
+        }
+
+        function setComplaintsDomain(dom) {
+            complaintsDomainFilter = dom;
+            renderComplaints();
+        }
+
+        function setComplaintsISP(isp) {
+            complaintsISPFilter = isp;
+            renderComplaints();
+        }
+
+        function resolveComplaint(id) {
+            const item = complaintsData.find(c => c.id === id);
+            if (!item || item.status === 'Resolved') return;
+            item.status = 'Resolved';
+            syncComplaintToSuppression(item);
+            renderComplaints();
+            renderSuppression();
+            showToast(`Resolved & added ${item.email} to Suppression`);
+        }
+
+        function suppressAllUnderReview() {
+            const pending = complaintsData.filter(c => c.status === 'Under Review');
+            if (pending.length === 0) {
+                showToast('No Under Review complaints left');
+                return;
+            }
+            pending.forEach(item => {
+                item.status = 'Resolved';
+                syncComplaintToSuppression(item);
+            });
+            renderComplaints();
+            renderSuppression();
+            showToast(`Suppressed ${pending.length} pending complaint(s)`);
+        }
+
+        function renderComplaints() {
+            const pillsContainer = document.getElementById('comp-filter-pills');
+            if (pillsContainer) {
+                if (complaintsViewMode === 'isp') {
+                    const isps = ['All', 'Yahoo', 'AOL', 'Gmail', 'Outlook'];
+                    pillsContainer.innerHTML = isps.map(isp => {
+                        const active = complaintsISPFilter === isp;
+                        const label = isp === 'All' ? 'All ISPs' : isp;
+                        const cls = active
+                            ? 'comp-pill px-3 py-1 rounded-md text-xs font-semibold bg-slate-900 text-white transition-colors'
+                            : 'comp-pill px-3 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors';
+                        return `<button onclick="setComplaintsISP('${isp}')" class="${cls}">${label}</button>`;
+                    }).join('');
+                } else {
+                    const domains = ['All', ...new Set(complaintsData.map(c => c.domain))];
+                    pillsContainer.innerHTML = domains.map(dom => {
+                        const active = complaintsDomainFilter === dom;
+                        const label = dom === 'All' ? 'All Domains' : dom;
+                        const cls = active
+                            ? 'comp-pill px-3 py-1 rounded-md text-xs font-semibold bg-slate-900 text-white transition-colors'
+                            : 'comp-pill px-3 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors';
+                        return `<button onclick="setComplaintsDomain('${dom}')" class="${cls}">${label}</button>`;
+                    }).join('');
+                }
+            }
+
+            const totalCount = complaintsData.length;
+            const underReviewCount = complaintsData.filter(c => c.status === 'Under Review').length;
+            const resolvedCount = complaintsData.filter(c => c.status === 'Resolved').length;
+
+            const badge = document.getElementById('nav-complaints-badge');
+            if (badge) {
+                badge.textContent = underReviewCount;
+                badge.classList.toggle('hidden', underReviewCount === 0);
+            }
+            document.getElementById('comp-kpi-total').textContent = totalCount;
+            document.getElementById('comp-kpi-review').textContent = underReviewCount;
+            document.getElementById('comp-kpi-resolved').textContent = resolvedCount;
+            document.getElementById('home-kpi-complaints').textContent = totalCount;
+            document.getElementById('home-kpi-review-sub').textContent = `${underReviewCount} under review`;
+
+            const list = complaintsData.filter(c => {
+                if (complaintsViewMode === 'isp') {
+                    return complaintsISPFilter === 'All' || c.isp === complaintsISPFilter;
+                }
+                return complaintsDomainFilter === 'All' || c.domain === complaintsDomainFilter;
+            });
+            document.getElementById('comp-showing-count').textContent = list.length;
+
+            document.getElementById('complaints-tbody').innerHTML = list.map(c => {
+                const statusBadge = c.status === 'Resolved'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : c.status === 'Under Review'
+                        ? 'bg-rose-50 text-rose-700 border-rose-200'
+                        : 'bg-slate-100 text-slate-700 border-slate-200';
+                return `
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="py-2.5 px-5 text-xs text-slate-500 font-mono tabular-nums whitespace-nowrap">${c.time}</td>
+                        <td class="py-2.5 px-4"><span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold border ${ispBadges[c.isp]}">${c.isp}</span></td>
+                        <td class="py-2.5 px-4 font-mono text-xs text-slate-700">${c.domain}</td>
+                        <td class="py-2.5 px-4 font-semibold text-slate-900">${c.sender}</td>
+                        <td class="py-2.5 px-4">
+                            <button onclick="copyText('${c.email}', 'Email')" class="inline-flex items-center gap-1.5 font-mono text-xs text-slate-700 hover:text-slate-900 transition-colors">
+                                <span>${c.email}</span>
+                                <i data-lucide="copy" class="w-3 h-3 opacity-50"></i>
+                            </button>
+                        </td>
+                        <td class="py-2.5 px-4">
+                            <button onclick="copyText('${c.offerId}', 'Offer ID')" class="inline-flex items-center gap-1 font-mono text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 px-2 py-0.5 rounded transition-colors">
+                                <span>${c.offerId}</span>
+                            </button>
+                        </td>
+                        <td class="py-2.5 px-4 text-xs text-slate-600">${c.reason}</td>
+                        <td class="py-2.5 px-4"><span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium border ${statusBadge}">${c.status}</span></td>
+                        <td class="py-2.5 px-5 text-right whitespace-nowrap">
+                            ${c.status !== 'Resolved'
+                                ? `<button onclick="resolveComplaint(${c.id})" class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2.5 py-1 rounded-md transition-colors"><i data-lucide="check" class="w-3 h-3"></i>Resolve</button>`
+                                : `<span class="text-xs text-slate-400 font-medium">Done</span>`
+                            }
+                        </td>
+                    </tr>
+                `;
+            }).join('') || `<tr><td colspan="9" class="py-8 text-center text-slate-500 text-xs">No complaints found for this filter.</td></tr>`;
+
+            lucide.createIcons();
+        }
+
+        function setDomainFilter(filter) {
+            domainFilter = filter;
+            renderDomains();
+        }
+
+        function renderDomains() {
+            document.querySelectorAll('.dom-pill').forEach(btn => {
+                const active = btn.dataset.df === domainFilter;
+                btn.className = active
+                    ? 'dom-pill px-3 py-1 rounded-md text-xs font-semibold bg-slate-900 text-white transition-colors'
+                    : 'dom-pill px-3 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors';
+            });
+
+            document.getElementById('dom-kpi-healthy').textContent = domainsData.filter(d => d.statusType === 'Active').length;
+            document.getElementById('dom-kpi-warming').textContent = domainsData.filter(d => d.statusType === 'Warming').length;
+            document.getElementById('dom-kpi-alert').textContent = domainsData.filter(d => d.statusType === 'Throttled' || d.spamhaus === 'Listed').length;
+            document.getElementById('dom-kpi-score').textContent = Math.round(domainsData.reduce((a, b) => a + b.senderScore, 0) / domainsData.length);
+
+            const list = domainsData.filter(d => domainFilter === 'All' || d.statusType === domainFilter);
+            document.getElementById('dom-showing-count').textContent = list.length;
+
+            const dnsPill = (label, ok) => ok
+                ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">${label}</span>`
+                : `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">${label} !</span>`;
+
+            document.getElementById('domains-tbody').innerHTML = list.map(d => {
+                const statusBadge = d.statusType === 'Active'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : d.statusType === 'Warming'
+                        ? 'bg-slate-100 text-slate-700 border-slate-200'
+                        : 'bg-rose-50 text-rose-700 border-rose-200';
+                const shBadge = d.spamhaus === 'Clean'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-rose-50 text-rose-700 border-rose-200';
+                return `
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="py-2.5 px-5">
+                            <div class="font-semibold text-slate-900">${d.domain}</div>
+                            <div class="text-[11px] font-mono text-slate-500 tabular-nums">${d.ip}</div>
+                        </td>
+                        <td class="py-2.5 px-4"><span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium border ${statusBadge}">${d.status}</span></td>
+                        <td class="py-2.5 px-4">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="px-2 py-0.5 rounded text-[10px] font-semibold border ${shBadge}">Spamhaus: ${d.spamhaus}</span>
+                                <span class="px-2 py-0.5 rounded text-[10px] font-semibold border bg-emerald-50 text-emerald-700 border-emerald-200">Barracuda: ${d.barracuda}</span>
+                                <span class="px-2 py-0.5 rounded text-[10px] font-semibold border bg-slate-100 text-slate-700 border-slate-200 tabular-nums">Score: ${d.senderScore}</span>
+                            </div>
+                        </td>
+                        <td class="py-2.5 px-4">
+                            <div class="flex items-center gap-1">
+                                ${dnsPill('SPF', d.spf)}
+                                ${dnsPill('DKIM', d.dkim)}
+                                ${dnsPill('DMARC', d.dmarc)}
+                            </div>
+                        </td>
+                        <td class="py-2.5 px-5 text-xs ${d.statusType === 'Throttled' ? 'text-rose-700 font-medium' : 'text-slate-600'}">${d.note}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function verifyEmailList() {
+            const raw = document.getElementById('sup-verify-input')?.value || '';
+            const emails = [...new Set(raw.split(/[\n,;]+/).map(e => e.trim().toLowerCase()).filter(Boolean))];
+            if (!emails.length) {
+                showToast('Paste at least one email to verify');
+                return;
+            }
+            const suppressedSet = new Set(suppressionData.map(s => s.email.toLowerCase()));
+            const clean = emails.filter(e => !suppressedSet.has(e));
+            const blocked = emails.filter(e => suppressedSet.has(e));
+            lastCleanEmails = clean;
+
+            document.getElementById('sup-clean-count').textContent = clean.length;
+            document.getElementById('sup-blocked-count').textContent = blocked.length;
+            document.getElementById('sup-clean-list').textContent = clean.length ? clean.join('\n') : '— None —';
+            document.getElementById('sup-blocked-list').textContent = blocked.length ? blocked.join('\n') : '— None —';
+            document.getElementById('sup-verify-results').classList.remove('hidden');
+            showToast(`Verified ${emails.length}: ${clean.length} clean, ${blocked.length} blocked`);
+        }
+
+        function copyCleanList() {
+            if (!lastCleanEmails.length) {
+                showToast('Verify a list first to copy clean emails');
+                return;
+            }
+            copyText(lastCleanEmails.join('\n'), `${lastCleanEmails.length} clean email(s)`);
+        }
+
+        function removeSuppressed(id) {
+            const idx = suppressionData.findIndex(s => s.id === id);
+            if (idx === -1) return;
+            const removed = suppressionData.splice(idx, 1)[0];
+            renderSuppression();
+            showToast(`Removed ${removed.email}`);
+        }
+
+        function renderSuppression() {
+            const q = (document.getElementById('sup-search')?.value || '').toLowerCase();
+
+            document.getElementById('sup-kpi-total').textContent = suppressionData.length;
+            document.getElementById('sup-kpi-complaints').textContent = suppressionData.filter(s => s.reason === 'Complaint').length;
+            document.getElementById('sup-kpi-bounces').textContent = suppressionData.filter(s => s.reason === 'Hard Bounce').length;
+            document.getElementById('sup-kpi-unsubs').textContent = suppressionData.filter(s => s.reason === 'Unsubscribe').length;
+
+            const list = suppressionData.filter(s =>
+                !q || s.email.toLowerCase().includes(q) || s.reason.toLowerCase().includes(q) || s.source.toLowerCase().includes(q)
+            );
+
+            document.getElementById('suppression-tbody').innerHTML = list.map(s => {
+                const reasonBadge = s.reason === 'Complaint'
+                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                    : s.reason === 'Hard Bounce'
+                        ? 'bg-amber-50 text-amber-700 border-amber-200'
+                        : 'bg-slate-100 text-slate-700 border-slate-200';
+                return `
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="py-2.5 px-5 font-mono text-xs font-medium text-slate-900">${s.email}</td>
+                        <td class="py-2.5 px-4"><span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium border ${reasonBadge}">${s.reason}</span></td>
+                        <td class="py-2.5 px-4"><span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold border ${ispBadges[s.isp] || 'bg-slate-100 text-slate-700 border-slate-200'}">${s.isp}</span></td>
+                        <td class="py-2.5 px-4 font-mono text-xs text-slate-600">${s.source}</td>
+                        <td class="py-2.5 px-4 text-xs text-slate-500 tabular-nums">${s.date}</td>
+                        <td class="py-2.5 px-5 text-right">
+                            <button onclick="removeSuppressed(${s.id})" class="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-rose-700 hover:bg-rose-50 border border-slate-200 hover:border-rose-200 px-2.5 py-1 rounded-md transition-colors">
+                                <i data-lucide="trash-2" class="w-3 h-3"></i>Remove
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('') || `<tr><td colspan="6" class="py-8 text-center text-slate-500 text-xs">No matching records.</td></tr>`;
+
+            lucide.createIcons();
+        }
+
+        function copyText(text, label) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast(`Copied ${label}: ${text}`);
+            } catch (err) {
+                showToast('Unable to copy');
+            }
+            document.body.removeChild(ta);
+        }
+
+        function showToast(msg) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'pointer-events-auto flex items-center gap-2 bg-slate-900 text-white px-3.5 py-2 rounded-lg shadow-lg text-xs font-medium transition-all duration-200';
+            toast.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span>${msg}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(4px)';
+                setTimeout(() => toast.remove(), 200);
+            }, 2200);
+        }
+
+        function openGuideModal() {
+            const modal = document.getElementById('guide-modal');
+            if (!modal) return;
+            modal.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeGuideModal() {
+            const modal = document.getElementById('guide-modal');
+            const chk = document.getElementById('guide-dont-show');
+            if (chk && chk.checked) {
+                try { localStorage.setItem('maildash_hide_guide', '1'); } catch (e) {}
+            }
+            if (modal) modal.classList.add('hidden');
+        }
+
+        // Close guide modal when clicking the backdrop or pressing Escape
+        document.getElementById('guide-modal')?.addEventListener('click', (e) => {
+            if (e.target.id === 'guide-modal') closeGuideModal();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeGuideModal();
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            updateClock();
+            setInterval(updateClock, 1000);
+            startLiveCounter();
+            renderHome();
+            renderTeam();
+            renderISP();
+            renderOffers();
+            renderComplaints();
+            renderDomains();
+            renderSuppression();
+        });
+    </script>
+</body>
+</html>
